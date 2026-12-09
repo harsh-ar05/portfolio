@@ -87,6 +87,10 @@
   .zoom.on{display:block}.zoom.drag{cursor:grabbing}
   #zinner{position:absolute;left:0;top:0;display:flex;transform-origin:0 0;will-change:transform;background:#fff}
   #zinner img{display:block;width:2539px;height:2539px;flex:none;max-width:none}
+  /* phones / tablets: never scale one giant layer (it blows the GPU texture limit and pages go black) –
+     size the images themselves instead so the browser only paints the part on screen */
+  html.zlayout #zinner{will-change:auto}
+  html.zlayout #zinner img{width:calc(2539px * var(--zs,1));height:calc(2539px * var(--zs,1))}
   .zbar{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);display:flex;gap:2px;background:var(--bar);border:1px solid var(--line);border-radius:999px;padding:4px;z-index:3}
   .zinfo{position:absolute;left:12px;top:12px;font-size:12px;color:#d6d6d3;pointer-events:none;letter-spacing:.04em;background:rgba(18,18,18,.74);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.2);border-radius:999px;padding:7px 13px;max-width:calc(100% - 260px);z-index:2}
   /* "you are here" key map, top right of the zoom view */
@@ -571,6 +575,7 @@ const PAGES=["lo/p00.jpg","lo/p01.jpg","lo/p02.jpg","lo/p03.jpg","lo/p04.jpg","l
   // so they get the same on-screen magnification of the artwork that 4.8x gives on a typical 1920x1080 PC screen
   // (a higher x figure, never below 4.8x)
   const Z_PC = 4.8, isPC = matchMedia('(pointer:fine)').matches && !isPhone;
+  if (!isPC) document.documentElement.classList.add('zlayout');
   const zRefFit = () => Math.min(1920 / zW, 950 / zH) * .96;
   const zMax = () => isPC ? zFitScale() * Z_PC : Math.max(zFitScale() * Z_PC, zRefFit() * Z_PC);
   const zClamp = (sc_, x, y) => {
@@ -578,7 +583,8 @@ const PAGES=["lo/p00.jpg","lo/p01.jpg","lo/p02.jpg","lo/p03.jpg","lo/p04.jpg","l
     return [cw <= vw ? (vw - cw) / 2 : Math.min(0, Math.max(vw - cw, x)), ch <= vh ? (vh - ch) / 2 : Math.min(0, Math.max(vh - ch, y))];
   };
   function zApply(){
-    zi.style.transform = 'translate(' + zx + 'px,' + zy + 'px) scale(' + zs + ')';
+    if (isPC) zi.style.transform = 'translate(' + zx + 'px,' + zy + 'px) scale(' + zs + ')';
+    else { zi.style.setProperty('--zs', zs); zi.style.transform = 'translate(' + zx + 'px,' + zy + 'px)'; }
     const vw = zv.clientWidth, vh = zv.clientHeight, cw = zW * zs, ch = zH * zs;
     const l = Math.max(0, -zx / cw), t = Math.max(0, -zy / ch), r = Math.min(1, (vw - zx) / cw), b = Math.min(1, (vh - zy) / ch);
     zvp.style.left = l * 100 + '%'; zvp.style.top = t * 100 + '%';
