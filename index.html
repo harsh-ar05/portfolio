@@ -44,6 +44,7 @@
   .btn.ic{display:inline-flex;align-items:center;gap:7px;padding:7px 9px}
   .btn.ic svg{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
   .btn .t{display:none}
+  a.btn{text-decoration:none}
   @media (min-width:1180px){ .btn .t{display:inline} .btn.ic{padding:7px 13px 7px 10px} #prev,#next{padding:7px 9px !important} }
   #next .i-end{display:none}
   #next[data-end="true"] .i-end{display:block}
@@ -73,7 +74,7 @@
   .scroll.on{display:block}
   .spread{display:flex;justify-content:center;margin:0 auto 28px;max-width:1500px;box-shadow:0 1px 14px rgba(0,0,0,.12);background:#fff}
   .spread.single{max-width:750px}
-  .spread img{display:block;width:50%;height:auto;min-width:0}
+  .spread img{display:block;width:50%;height:auto;aspect-ratio:1/1;min-width:0}
   .spread.single img{width:100%}
   .lbl{max-width:1500px;margin:0 auto 8px;font-size:12px;color:var(--mute);letter-spacing:.04em}
 
@@ -203,7 +204,7 @@
 <header class="bar">
   <div class="title"><b>Portfolio</b><span>Harsh Kumar · 2023–2026</span></div>
   <button class="btn ic" id="prev" aria-label="Previous page" title="Previous"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
-  <label class="count" id="count" title="Type a page number and press Enter"><input id="pageInput" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" maxlength="8" value="1" aria-label="Go to page"><span id="pageTotal">/ 46</span></label>
+  <label class="count" id="count" title="Type a page number and press Enter"><input id="pageInput" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" maxlength="8" value="1" aria-label="Go to page"><span id="pageTotal">/ 42</span></label>
   <button class="btn ic" id="next" aria-label="Next page" title="Next"><svg class="i-next" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg><svg class="i-end" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/></svg></button>
   <span class="sep"></span>
   <button class="btn ic" id="zoom" aria-label="Zoom current pages" title="Zoom (Z)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5M11 8.5v5M8.5 11h5"/></svg><span class="t">Zoom</span></button>
@@ -212,6 +213,7 @@
   <button class="btn ic" id="v3d" aria-pressed="false" aria-label="3D view" title="3D"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/></svg><span class="t">3D</span></button>
   <span class="sep hide-sm"></span>
   <button class="btn ic hide-sm" id="full" aria-label="Fullscreen" title="Fullscreen (F)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span class="t">Fullscreen</span></button>
+  <a class="btn ic" id="mail" href="mailto:harshkumar9448@gmail.com?subject=Portfolio" aria-label="Email Harsh Kumar" title="harshkumar9448@gmail.com"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3.5L2.8 10.6l7 2.6M21 3.5l-4.2 17-7-7.3M21 3.5L9.8 13.2v6.3l3.3-3.5"/></svg><span class="t">Contact</span></a>
   <div class="progress" id="progress" aria-hidden="true"></div>
 </header>
 
@@ -417,6 +419,7 @@ const PAGES=["lo/p00.jpg","lo/p01.jpg","lo/p02.jpg","lo/p03.jpg","lo/p04.jpg","l
 
   function setView(v){
     view = v; document.body.dataset.view = v;
+    if (v !== '3d') try { localStorage.setItem('pf-view', v); } catch(e){}   // remembered across refreshes
     $('vflip').setAttribute('aria-pressed', v === 'flip');
     $('vscroll').setAttribute('aria-pressed', v === 'scroll');
     $('v3d').setAttribute('aria-pressed', v === '3d');
@@ -542,7 +545,12 @@ const PAGES=["lo/p00.jpg","lo/p01.jpg","lo/p02.jpg","lo/p03.jpg","lo/p04.jpg","l
   let zmx = .5, zmy = .5, touchMode = false, zRAF = 0, zLast = 0, zPg = [1, 1];
   const DPR = () => window.devicePixelRatio || 1;
   const zFitScale = () => Math.min(zv.clientWidth / zW, zv.clientHeight / zH) * .96;
-  const zMax = () => Math.max(zFitScale() * 1.5, 4 * DPR());
+  // zoom ceiling: 4.8x the fitted view on a PC (mouse / trackpad). Phones and tablets show the page smaller when fitted,
+  // so they get the same on-screen magnification of the artwork that 4.8x gives on a typical 1920x1080 PC screen
+  // (a higher x figure, never below 4.8x)
+  const Z_PC = 4.8, isPC = matchMedia('(pointer:fine)').matches && !isPhone;
+  const zRefFit = () => Math.min(1920 / zW, 950 / zH) * .96;
+  const zMax = () => isPC ? zFitScale() * Z_PC : Math.max(zFitScale() * Z_PC, zRefFit() * Z_PC);
   const zClamp = (sc_, x, y) => {
     const vw = zv.clientWidth, vh = zv.clientHeight, cw = zW * sc_, ch = zH * sc_;
     return [cw <= vw ? (vw - cw) / 2 : Math.min(0, Math.max(vw - cw, x)), ch <= vh ? (vh - ch) / 2 : Math.min(0, Math.max(vh - ch, y))];
@@ -700,7 +708,7 @@ const PAGES=["lo/p00.jpg","lo/p01.jpg","lo/p02.jpg","lo/p03.jpg","lo/p04.jpg","l
     curA = a; curB = b;
     $('progress').style.setProperty('--p', (b / N).toFixed(4));
     if (view !== '3d') setCount(a === b ? String(a) : a + '–' + b, true);
-    if (view === 'scroll') scrollNavState(a, b);
+    if (view === 'scroll') { scrollNavState(a, b); try { history.replaceState(null, '', '#' + a); } catch(e){} }
     thumbs.forEach((t, i) => t.classList.toggle('cur', i + 1 >= a && i + 1 <= b));
     dkRange.value = a;
     if (hoverIdx < 0 && !dkDown) dkLbl.textContent = lblOf(a, b);
@@ -818,6 +826,8 @@ const PAGES=["lo/p00.jpg","lo/p01.jpg","lo/p02.jpg","lo/p03.jpg","lo/p04.jpg","l
   $('full').onclick = toggleFull;
   if (!document.documentElement.requestFullscreen) $('full').style.display = 'none';
 
+  // reopen in the view (flipbook or scroll) the page was last left in
+  try { if (localStorage.getItem('pf-view') === 'scroll') setTimeout(() => setView('scroll'), 80); } catch(e){}
 })();
 </script>
 </body>
