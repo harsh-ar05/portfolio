@@ -45,6 +45,10 @@
   .btn.ic svg{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
   .btn .t{display:none}
   a.btn{text-decoration:none}
+  #mailToast{position:fixed;left:50%;bottom:calc(64px + env(safe-area-inset-bottom,0px));transform:translate(-50%,12px);opacity:0;pointer-events:none;z-index:60;
+    background:#1c1c1a;color:#f4f2ed;font:500 13px/1 system-ui,-apple-system,sans-serif;padding:11px 16px;border-radius:999px;box-shadow:0 6px 24px rgba(0,0,0,.22);
+    transition:opacity .25s,transform .25s;white-space:nowrap}
+  #mailToast.on{opacity:1;transform:translate(-50%,0)}
   @media (min-width:1180px){ .btn .t{display:inline} .btn.ic{padding:7px 13px 7px 10px} #prev,#next{padding:7px 9px !important} }
   #next .i-end{display:none}
   #next[data-end="true"] .i-end{display:block}
@@ -213,7 +217,7 @@
   <button class="btn ic" id="v3d" aria-pressed="false" aria-label="3D view" title="3D"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/></svg><span class="t">3D</span></button>
   <span class="sep hide-sm"></span>
   <button class="btn ic hide-sm" id="full" aria-label="Fullscreen" title="Fullscreen (F)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span class="t">Fullscreen</span></button>
-  <a class="btn ic" id="mail" href="mailto:harshkumar9448@gmail.com?subject=Portfolio" aria-label="Email Harsh Kumar" title="harshkumar9448@gmail.com"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3.5L2.8 10.6l7 2.6M21 3.5l-4.2 17-7-7.3M21 3.5L9.8 13.2v6.3l3.3-3.5"/></svg><span class="t">Contact</span></a>
+  <a class="btn ic" id="mail" href="mailto:harshkumar9448@gmail.com?subject=Portfolio" aria-label="Copy email address" title="Copy email address"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3.5L2.8 10.6l7 2.6M21 3.5l-4.2 17-7-7.3M21 3.5L9.8 13.2v6.3l3.3-3.5"/></svg><span class="t">Contact</span></a>
   <div class="progress" id="progress" aria-hidden="true"></div>
 </header>
 
@@ -844,6 +848,20 @@ const PAGES=["lo/p00.jpg","lo/p01.jpg","lo/p02.jpg","lo/p03.jpg","lo/p04.jpg","l
   $('full').onclick = toggleFull;
   if (!document.documentElement.requestFullscreen) $('full').style.display = 'none';
 
+  // Contact: copy the email address to the visitor's clipboard (the link only opens a mail app if copying is impossible)
+  const MAIL = 'harshkumar9448@gmail.com', mailBtn = $('mail');
+  const toast = document.createElement('div'); toast.id = 'mailToast'; toast.setAttribute('role', 'status'); document.body.appendChild(toast);
+  let toastT = 0;
+  const say = m => { toast.textContent = m; toast.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => toast.classList.remove('on'), 2200); };
+  const copyOld = () => { try {   // fallback for browsers / file:// pages without the async clipboard
+    const t = document.createElement('textarea'); t.value = MAIL; t.setAttribute('readonly', ''); t.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
+    document.body.appendChild(t); t.select(); t.setSelectionRange(0, 99); const ok = document.execCommand('copy'); t.remove(); return ok; } catch(e){ return false; } };
+  mailBtn.addEventListener('click', e => {
+    e.preventDefault();
+    const done = () => say('Email copied · ' + MAIL);
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(MAIL).then(done, () => copyOld() ? done() : (location.href = 'mailto:' + MAIL));
+    else copyOld() ? done() : (location.href = 'mailto:' + MAIL);
+  });
   // reopen in the view (flipbook or scroll) the page was last left in
   try { if (localStorage.getItem('pf-view') === 'scroll') setTimeout(() => setView('scroll'), 80); } catch(e){}
 })();
