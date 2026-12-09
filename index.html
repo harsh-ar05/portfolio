@@ -56,7 +56,7 @@
 
   /* flipbook view */
   .stage{position:fixed;inset:var(--barh) 0 0 0;display:flex;align-items:center;justify-content:center;padding:24px;touch-action:manipulation;user-select:none;-webkit-user-select:none}
-  #book{max-width:100%;max-height:100%}
+  #book{max-width:100%;max-height:100%;transition:transform .6s cubic-bezier(.4,0,.2,1)}
   .page{background:#fff;overflow:hidden}
   /* only the few pages on screen get a layer (the rest are display:none), so the curl is composited, not repainted */
   .stf__item,.stf__outerShadow,.stf__innerShadow,.stf__hardShadow,.stf__hardInnerShadow{will-change:transform;-webkit-backface-visibility:hidden;backface-visibility:hidden}
@@ -333,8 +333,17 @@ const PAGES=["lo/p00.jpg","lo/p01.jpg","lo/p02.jpg","lo/p03.jpg","lo/p04.jpg","l
   function warm(idx){
     for (let k = Math.max(0, idx - 3); k <= Math.min(N - 1, idx + 4); k++) { const im = pageImgs[k]; if (im && im.decode) im.decode().catch(() => {}); }
   }
+  // a closed book sits centred: the front cover alone slides to the middle, and so does the back cover
+  // (kind: -1 = front cover, 1 = back cover, 0 = open spread)
+  function centreBook(kind){
+    const portrait = flip.getOrientation && flip.getOrientation() === 'portrait';
+    const w = (book.querySelector('.stf__block') || book).getBoundingClientRect().width;
+    book.style.transform = kind && !portrait ? 'translateX(' + (kind * w / 4) + 'px)' : '';
+  }
+  const kindOf = idx => idx === 0 ? -1 : idx >= N - 1 ? 1 : 0;
   function update(){
     const idx = flip.getCurrentPageIndex();
+    centreBook(kindOf(idx));
     warm(idx);
     const [a, b] = spreadOf(idx);
     setCount(a === b ? String(a) : a + '–' + b, true);
@@ -354,7 +363,14 @@ const PAGES=["lo/p00.jpg","lo/p01.jpg","lo/p02.jpg","lo/p03.jpg","lo/p04.jpg","l
   if (h > 1 && h <= N) setTimeout(() => { go(h); if (view === 'scroll') setView('scroll'); }, 50);
 
   const isEnd = () => { const [a, b] = spreadOf(flip.getCurrentPageIndex()); return a === N || b === N; };
-  const next = () => view === 'flip' ? (isEnd() ? setView('3d') : flip.flipNext()) : view === 'scroll' ? scrollStep(1) : null;
+  // turn one page, moving the book to its closed-cover position at the same moment the curl starts
+  const turn = d => {
+    const i = flip.getCurrentPageIndex();
+    if ((d < 0 && i === 0) || (d > 0 && i >= N - 1)) return;   // nothing before the front cover / after the back cover
+    centreBook(d < 0 ? (i === 1 || i === 2 ? -1 : 0) : (i >= N - 3 && i < N - 1 ? 1 : 0));
+    d < 0 ? flip.flipPrev() : flip.flipNext();
+  };
+  const next = () => view === 'flip' ? (isEnd() ? setView('3d') : turn(1)) : view === 'scroll' ? scrollStep(1) : null;
   let lastCoverBack = 0;   // double-press "back" on the front cover -> 3D mockup (mirror of "next" on the back cover)
   const prev = () => {
     if (view === 'flip' && flip.getCurrentPageIndex() === 0) {
@@ -363,14 +379,16 @@ const PAGES=["lo/p00.jpg","lo/p01.jpg","lo/p02.jpg","lo/p03.jpg","lo/p04.jpg","l
       return;
     }
     lastCoverBack = 0;
-    view === 'flip' ? flip.flipPrev() : view === 'scroll' ? scrollStep(-1) : setView('flip');
+    view === 'flip' ? turn(-1) : view === 'scroll' ? scrollStep(-1) : setView('flip');
   };
   $('next').onclick = $('navr').onclick = next;
   $('prev').onclick = $('navl').onclick = prev;
 
   // ---- keyboard
   addEventListener('keydown', e => {
-    if (e.target && e.target.tagName === 'INPUT') return;   // let the page slider use its own arrow keys
+    // typing in the page-number box keeps its own arrow keys; the pages slider and buttons must not swallow them
+    if (e.target && e.target.tagName === 'INPUT' && e.target.type !== 'range') return;
+    if (e.target && e.target.type === 'range' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) e.target.blur();
     if (view === '3d' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {   // double-press in 3D: → first cover, ← last cover
       e.preventDefault();
       const now = performance.now(), L = window.__last3d || { k: '', t: 0 };
@@ -684,7 +702,7 @@ const PAGES=["lo/p00.jpg","lo/p01.jpg","lo/p02.jpg","lo/p03.jpg","lo/p04.jpg","l
     single: q => {
       if (view !== 'flip' || zv.classList.contains('on')) return;
       const r = blockRect(), f = (q.x - r.left) / r.width;
-      (isPortrait() ? f < .35 : f < .5) ? flip.flipPrev() : flip.flipNext();
+      (isPortrait() ? f < .35 : f < .5) ? turn(-1) : turn(1);
     }
   });
 
