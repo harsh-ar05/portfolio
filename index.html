@@ -45,6 +45,10 @@
   .btn.ic svg{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
   .btn .t{display:none}
   a.btn{text-decoration:none}
+  #mailToast{position:fixed;left:50%;bottom:calc(64px + env(safe-area-inset-bottom,0px));transform:translate(-50%,12px);opacity:0;pointer-events:none;z-index:60;
+    background:#1c1c1a;color:#f4f2ed;font:500 13px/1 system-ui,-apple-system,sans-serif;padding:11px 16px;border-radius:999px;box-shadow:0 6px 24px rgba(0,0,0,.22);
+    transition:opacity .25s,transform .25s;white-space:nowrap}
+  #mailToast.on{opacity:1;transform:translate(-50%,0)}
   @media (min-width:1180px){ .btn .t{display:inline} .btn.ic{padding:7px 13px 7px 10px} #prev,#next{padding:7px 9px !important} }
   #next .i-end{display:none}
   #next[data-end="true"] .i-end{display:block}
@@ -56,7 +60,7 @@
 
   /* flipbook view */
   .stage{position:fixed;inset:var(--barh) 0 0 0;display:flex;align-items:center;justify-content:center;padding:24px;touch-action:manipulation;user-select:none;-webkit-user-select:none}
-  #book{max-width:100%;max-height:100%}
+  #book{max-width:100%;max-height:100%;transition:transform .6s cubic-bezier(.4,0,.2,1)}
   .page{background:#fff;overflow:hidden}
   /* only the few pages on screen get a layer (the rest are display:none), so the curl is composited, not repainted */
   .stf__item,.stf__outerShadow,.stf__innerShadow,.stf__hardShadow,.stf__hardInnerShadow{will-change:transform;-webkit-backface-visibility:hidden;backface-visibility:hidden}
@@ -83,6 +87,10 @@
   .zoom.on{display:block}.zoom.drag{cursor:grabbing}
   #zinner{position:absolute;left:0;top:0;display:flex;transform-origin:0 0;will-change:transform;background:#fff}
   #zinner img{display:block;width:2539px;height:2539px;flex:none;max-width:none}
+  /* phones / tablets: never scale one giant layer (it blows the GPU texture limit and pages go black) –
+     size the images themselves instead so the browser only paints the part on screen */
+  html.zlayout #zinner{will-change:auto}
+  html.zlayout #zinner img{width:calc(2539px * var(--zs,1));height:calc(2539px * var(--zs,1))}
   .zbar{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);display:flex;gap:2px;background:var(--bar);border:1px solid var(--line);border-radius:999px;padding:4px;z-index:3}
   .zinfo{position:absolute;left:12px;top:12px;font-size:12px;color:#d6d6d3;pointer-events:none;letter-spacing:.04em;background:rgba(18,18,18,.74);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.2);border-radius:999px;padding:7px 13px;max-width:calc(100% - 260px);z-index:2}
   /* "you are here" key map, top right of the zoom view */
@@ -213,7 +221,7 @@
   <button class="btn ic" id="v3d" aria-pressed="false" aria-label="3D view" title="3D"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/></svg><span class="t">3D</span></button>
   <span class="sep hide-sm"></span>
   <button class="btn ic hide-sm" id="full" aria-label="Fullscreen" title="Fullscreen (F)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span class="t">Fullscreen</span></button>
-  <a class="btn ic" id="mail" href="mailto:harshkumar9448@gmail.com?subject=Portfolio" aria-label="Email Harsh Kumar" title="harshkumar9448@gmail.com"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3.5L2.8 10.6l7 2.6M21 3.5l-4.2 17-7-7.3M21 3.5L9.8 13.2v6.3l3.3-3.5"/></svg><span class="t">Contact</span></a>
+  <a class="btn ic" id="mail" href="mailto:harshkumar9448@gmail.com?subject=Portfolio" aria-label="Copy email address" title="Copy email address"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3.5L2.8 10.6l7 2.6M21 3.5l-4.2 17-7-7.3M21 3.5L9.8 13.2v6.3l3.3-3.5"/></svg><span class="t">Contact</span></a>
   <div class="progress" id="progress" aria-hidden="true"></div>
 </header>
 
@@ -333,8 +341,17 @@ const PAGES=["lo/p00.jpg","lo/p01.jpg","lo/p02.jpg","lo/p03.jpg","lo/p04.jpg","l
   function warm(idx){
     for (let k = Math.max(0, idx - 3); k <= Math.min(N - 1, idx + 4); k++) { const im = pageImgs[k]; if (im && im.decode) im.decode().catch(() => {}); }
   }
+  // a closed book sits centred: the front cover alone slides to the middle, and so does the back cover
+  // (kind: -1 = front cover, 1 = back cover, 0 = open spread)
+  function centreBook(kind){
+    const portrait = flip.getOrientation && flip.getOrientation() === 'portrait';
+    const w = (book.querySelector('.stf__block') || book).getBoundingClientRect().width;
+    book.style.transform = kind && !portrait ? 'translateX(' + (kind * w / 4) + 'px)' : '';
+  }
+  const kindOf = idx => idx === 0 ? -1 : idx >= N - 1 ? 1 : 0;
   function update(){
     const idx = flip.getCurrentPageIndex();
+    centreBook(kindOf(idx));
     warm(idx);
     const [a, b] = spreadOf(idx);
     setCount(a === b ? String(a) : a + '–' + b, true);
@@ -354,7 +371,14 @@ const PAGES=["lo/p00.jpg","lo/p01.jpg","lo/p02.jpg","lo/p03.jpg","lo/p04.jpg","l
   if (h > 1 && h <= N) setTimeout(() => { go(h); if (view === 'scroll') setView('scroll'); }, 50);
 
   const isEnd = () => { const [a, b] = spreadOf(flip.getCurrentPageIndex()); return a === N || b === N; };
-  const next = () => view === 'flip' ? (isEnd() ? setView('3d') : flip.flipNext()) : view === 'scroll' ? scrollStep(1) : null;
+  // turn one page, moving the book to its closed-cover position at the same moment the curl starts
+  const turn = d => {
+    const i = flip.getCurrentPageIndex();
+    if ((d < 0 && i === 0) || (d > 0 && i >= N - 1)) return;   // nothing before the front cover / after the back cover
+    centreBook(d < 0 ? (i === 1 || i === 2 ? -1 : 0) : (i >= N - 3 && i < N - 1 ? 1 : 0));
+    d < 0 ? flip.flipPrev() : flip.flipNext();
+  };
+  const next = () => view === 'flip' ? (isEnd() ? setView('3d') : turn(1)) : view === 'scroll' ? scrollStep(1) : null;
   let lastCoverBack = 0;   // double-press "back" on the front cover -> 3D mockup (mirror of "next" on the back cover)
   const prev = () => {
     if (view === 'flip' && flip.getCurrentPageIndex() === 0) {
@@ -363,14 +387,16 @@ const PAGES=["lo/p00.jpg","lo/p01.jpg","lo/p02.jpg","lo/p03.jpg","lo/p04.jpg","l
       return;
     }
     lastCoverBack = 0;
-    view === 'flip' ? flip.flipPrev() : view === 'scroll' ? scrollStep(-1) : setView('flip');
+    view === 'flip' ? turn(-1) : view === 'scroll' ? scrollStep(-1) : setView('flip');
   };
   $('next').onclick = $('navr').onclick = next;
   $('prev').onclick = $('navl').onclick = prev;
 
   // ---- keyboard
   addEventListener('keydown', e => {
-    if (e.target && e.target.tagName === 'INPUT') return;   // let the page slider use its own arrow keys
+    // typing in the page-number box keeps its own arrow keys; the pages slider and buttons must not swallow them
+    if (e.target && e.target.tagName === 'INPUT' && e.target.type !== 'range') return;
+    if (e.target && e.target.type === 'range' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) e.target.blur();
     if (view === '3d' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {   // double-press in 3D: → first cover, ← last cover
       e.preventDefault();
       const now = performance.now(), L = window.__last3d || { k: '', t: 0 };
@@ -549,6 +575,7 @@ const PAGES=["lo/p00.jpg","lo/p01.jpg","lo/p02.jpg","lo/p03.jpg","lo/p04.jpg","l
   // so they get the same on-screen magnification of the artwork that 4.8x gives on a typical 1920x1080 PC screen
   // (a higher x figure, never below 4.8x)
   const Z_PC = 4.8, isPC = matchMedia('(pointer:fine)').matches && !isPhone;
+  if (!isPC) document.documentElement.classList.add('zlayout');
   const zRefFit = () => Math.min(1920 / zW, 950 / zH) * .96;
   const zMax = () => isPC ? zFitScale() * Z_PC : Math.max(zFitScale() * Z_PC, zRefFit() * Z_PC);
   const zClamp = (sc_, x, y) => {
@@ -556,7 +583,8 @@ const PAGES=["lo/p00.jpg","lo/p01.jpg","lo/p02.jpg","lo/p03.jpg","lo/p04.jpg","l
     return [cw <= vw ? (vw - cw) / 2 : Math.min(0, Math.max(vw - cw, x)), ch <= vh ? (vh - ch) / 2 : Math.min(0, Math.max(vh - ch, y))];
   };
   function zApply(){
-    zi.style.transform = 'translate(' + zx + 'px,' + zy + 'px) scale(' + zs + ')';
+    if (isPC) zi.style.transform = 'translate(' + zx + 'px,' + zy + 'px) scale(' + zs + ')';
+    else { zi.style.setProperty('--zs', zs); zi.style.transform = 'translate(' + zx + 'px,' + zy + 'px)'; }
     const vw = zv.clientWidth, vh = zv.clientHeight, cw = zW * zs, ch = zH * zs;
     const l = Math.max(0, -zx / cw), t = Math.max(0, -zy / ch), r = Math.min(1, (vw - zx) / cw), b = Math.min(1, (vh - zy) / ch);
     zvp.style.left = l * 100 + '%'; zvp.style.top = t * 100 + '%';
@@ -684,7 +712,7 @@ const PAGES=["lo/p00.jpg","lo/p01.jpg","lo/p02.jpg","lo/p03.jpg","lo/p04.jpg","l
     single: q => {
       if (view !== 'flip' || zv.classList.contains('on')) return;
       const r = blockRect(), f = (q.x - r.left) / r.width;
-      (isPortrait() ? f < .35 : f < .5) ? flip.flipPrev() : flip.flipNext();
+      (isPortrait() ? f < .35 : f < .5) ? turn(-1) : turn(1);
     }
   });
 
@@ -826,6 +854,20 @@ const PAGES=["lo/p00.jpg","lo/p01.jpg","lo/p02.jpg","lo/p03.jpg","lo/p04.jpg","l
   $('full').onclick = toggleFull;
   if (!document.documentElement.requestFullscreen) $('full').style.display = 'none';
 
+  // Contact: copy the email address to the visitor's clipboard (the link only opens a mail app if copying is impossible)
+  const MAIL = 'harshkumar9448@gmail.com', mailBtn = $('mail');
+  const toast = document.createElement('div'); toast.id = 'mailToast'; toast.setAttribute('role', 'status'); document.body.appendChild(toast);
+  let toastT = 0;
+  const say = m => { toast.textContent = m; toast.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => toast.classList.remove('on'), 2200); };
+  const copyOld = () => { try {   // fallback for browsers / file:// pages without the async clipboard
+    const t = document.createElement('textarea'); t.value = MAIL; t.setAttribute('readonly', ''); t.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
+    document.body.appendChild(t); t.select(); t.setSelectionRange(0, 99); const ok = document.execCommand('copy'); t.remove(); return ok; } catch(e){ return false; } };
+  mailBtn.addEventListener('click', e => {
+    e.preventDefault();
+    const done = () => say('Email copied · ' + MAIL);
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(MAIL).then(done, () => copyOld() ? done() : (location.href = 'mailto:' + MAIL));
+    else copyOld() ? done() : (location.href = 'mailto:' + MAIL);
+  });
   // reopen in the view (flipbook or scroll) the page was last left in
   try { if (localStorage.getItem('pf-view') === 'scroll') setTimeout(() => setView('scroll'), 80); } catch(e){}
 })();
