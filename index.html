@@ -174,13 +174,14 @@
   body.clean .bar{display:none}
   body.clean .mock{inset:0}
 
-  /* loading screen: a single wavy, sketchy urban line that draws itself as the pages arrive */
-  .splash{position:fixed;left:0;top:0;width:100%;height:100%;height:100dvh;z-index:300;background:var(--bg);color:var(--ink);display:flex;align-items:center;justify-content:center;overflow:hidden;
+  /* loading screen: a circle that draws itself around as the pages arrive */
+  .splash{position:fixed;left:0;top:0;width:100%;height:100%;height:100dvh;z-index:300;background:var(--bg);color:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;overflow:hidden;
     transition:opacity .7s ease,visibility 0s .7s}
   .splash.off{opacity:0;visibility:hidden;pointer-events:none}
-  .splash svg{width:min(560px,88vw);height:auto;overflow:visible;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round}
-  .splash .sweep{stroke-width:1.4}
-  .splash-t{position:absolute;left:0;right:0;top:calc(50% + min(560px,88vw) * .1125 + 24px);text-align:center;font-size:13px;font-weight:300;letter-spacing:.34em;padding-left:.34em}
+  .splash svg{width:88px;height:88px;fill:none;stroke:currentColor;stroke-width:2;transform:rotate(-90deg)}
+  .splash .track{stroke:var(--line)}
+  .splash .sweep{stroke-linecap:round}
+  .splash-t{font-size:13px;font-weight:300;letter-spacing:.34em;padding-left:.34em}
   .scroll:focus{outline:none}
 
   @media (pointer:coarse){ .count input{font-size:16px} }
@@ -254,9 +255,9 @@
   <div class="zmap" id="zmap" aria-hidden="true"><div class="zmapin" id="zmapin"><div class="zimgs" id="zimgs"></div><div class="zvp" id="zvp"></div></div><div class="zcap" id="zcap"></div></div>
   <div class="zbar"><button class="btn" id="zin">+</button><button class="btn" id="zout">&minus;</button><button class="btn" id="zfit">Fit</button><button class="btn" id="z100">100%</button><button class="btn" id="zclose">Close</button></div><div class="zinfo" id="zinfo"></div></section>
 <div class="splash" id="splash" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-  <svg viewBox="-10 0 420 90" aria-hidden="true">
-    <defs><filter id="spPencil" filterUnits="userSpaceOnUse" x="-20" y="-10" width="440" height="110"><feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="4" result="w"/><feDisplacementMap in="SourceGraphic" in2="w" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter></defs>
-    <path class="sweep" filter="url(#spPencil)" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100" d="M0 70 C18 60 30 80 48 70 S62 54 66 46 L78 33 L91 46 C93 56 97 62 104 62 C104 50 112 40 124 40 C136 40 144 50 144 62 C150 66 154 66 158 60 L160 22 L164 12 L168 22 L170 60 C178 72 190 52 200 58 S214 45 222 44 L242 43 L244 64 C252 74 262 56 272 62 C276 50 280 42 292 40 C304 42 306 52 310 60 C322 74 336 60 348 68 S376 78 400 66"/>
+  <svg viewBox="0 0 88 88" aria-hidden="true">
+    <circle class="track" cx="44" cy="44" r="40"/>
+    <circle class="sweep" cx="44" cy="44" r="40" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100"/>
   </svg>
   <div class="splash-t">selected works</div>
 </div>
@@ -311,7 +312,7 @@ const PAGES=["lo/p00.jpg","lo/p01.jpg","lo/p02.jpg","lo/p03.jpg","lo/p04.jpg","l
   });
   flip.loadFromHTML(book.querySelectorAll('.page'));
   const h = parseInt((location.hash || '').slice(1), 10);   // read the #page link before update() rewrites it
-  // loading screen: a dark line sweeps over the faint skyline as pages arrive (never faster than ~1.7s, gives up waiting after 20s)
+  // loading screen: the circle fills clockwise as pages arrive (never faster than ~1.7s, gives up waiting after 20s)
   const splash = $('splash'), spLines = [...splash.querySelectorAll('.sweep')];
   let spShown = 0, spLast = performance.now(); const spT0 = spLast;
   function spFrame(t){
